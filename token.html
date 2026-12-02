@@ -7,6 +7,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px; background: #0d0716; color: #f2eefb;
     font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   h1 { font-size: 20px; margin: 0 0 4px; color: #c084fc; }
   p.sub { color: #a89fc0; font-size: 13px; margin: 0 0 18px; }
   h2 { font-size: 15px; margin: 22px 0 8px; color: #e9d5ff; }
@@ -18,6 +19,10 @@
     cursor: pointer; background: #7c3aed; color: #fff; }
   button.ghost { background: #2a1a4d; color: #e9d5ff; }
   button.green { background: #16a34a; }
+  .lang { display: flex; gap: 4px; flex-shrink: 0; }
+  .lang button { padding: 6px 12px; font-size: 12px; font-weight: bold;
+    background: #2a1a4d; color: #a89fc0; }
+  .lang button.active { background: #7c3aed; color: #fff; }
   #status { font-size: 13px; color: #a89fc0; margin-top: 8px; min-height: 18px; }
   #result { font-size: 14px; margin-top: 10px; padding: 12px; border-radius: 8px;
     background: #1a1030; border: 1px solid #5b21b6; display: none; white-space: pre-line; }
@@ -30,11 +35,17 @@
 </style>
 </head>
 <body>
-<h1>Token &amp; Harga — Arkael AI</h1>
-<p class="sub">Chat AI &amp; API AI &bull; Gratis 100rb token &bull; Mulai Rp3.000</p>
+<div class="top">
+  <h1 id="title">Token &amp; Harga — Arkael AI</h1>
+  <div class="lang">
+    <button id="lang-id" class="active">ID</button>
+    <button id="lang-en">EN</button>
+  </div>
+</div>
+<p class="sub" id="sub">Chat AI &amp; API AI &bull; Gratis 100rb token &bull; Mulai Rp3.000</p>
 
-<h2>API Key Pro kamu</h2>
-<label for="key">Tempel kunci Pro di sini (diawali "arkael-")</label>
+<h2 id="h-key">API Key Pro kamu</h2>
+<label for="key" id="lbl-key">Tempel kunci Pro di sini (diawali "arkael-")</label>
 <input type="text" id="key" placeholder="arkael-..." autocomplete="off" spellcheck="false">
 <div class="row">
   <button id="save">Simpan Key</button>
@@ -43,10 +54,10 @@
 <div id="status"></div>
 <div id="result"></div>
 
-<h2>Daftar Harga Paket Token</h2>
+<h2 id="h-prices">Daftar Harga Paket Token</h2>
 <table id="prices"></table>
 
-<h2>Jalur Router</h2>
+<h2 id="h-router">Jalur Router</h2>
 <p class="sub" id="router" style="margin:0"></p>
 
 <div class="row" style="margin-top:18px">
@@ -54,7 +65,7 @@
   <button id="web" class="ghost">Buka Web Arkael AI</button>
 </div>
 
-<p class="note">Key hanya tersimpan di PC ini (file lokal aplikasi) dan otomatis
+<p class="note" id="note">Key hanya tersimpan di PC ini (file lokal aplikasi) dan otomatis
 diisi ke kolom API key di web saat aplikasi dibuka. Key tidak dikirim ke
 mana-mana selain server Arkael AI saat chat atau cek sisa token. Kalau token
 habis, beli paket baru lewat bot Telegram — key Pro baru dikirim lewat DM,
@@ -63,35 +74,145 @@ lalu tempel di sini.</p>
 <script>
 var $ = function(id){ return document.getElementById(id); };
 
-function fmt(n){ return (typeof n === 'number') ? n.toLocaleString('id-ID') : String(n == null ? '-' : n); }
+// ---- Kamus string: Indonesia + English ----
+// Harga, nama paket, nama model, dan fakta tidak diterjemahkan.
+var T = {
+  id: {
+    locale: 'id-ID',
+    title: 'Token & Harga — Arkael AI',
+    sub: 'Chat AI & API AI • Gratis 100rb token • Mulai Rp3.000',
+    hKey: 'API Key Pro kamu',
+    lblKey: 'Tempel kunci Pro di sini (diawali "arkael-")',
+    save: 'Simpan Key',
+    check: 'Cek Sisa Token',
+    hPrices: 'Daftar Harga Paket Token',
+    hRouter: 'Jalur Router',
+    buy: 'Beli Token (Bot Telegram)',
+    web: 'Buka Web Arkael AI',
+    note: 'Key hanya tersimpan di PC ini (file lokal aplikasi) dan otomatis diisi ke kolom API key di web saat aplikasi dibuka. Key tidak dikirim ke mana-mana selain server Arkael AI saat chat atau cek sisa token. Kalau token habis, beli paket baru lewat bot Telegram — key Pro baru dikirim lewat DM, lalu tempel di sini.',
+    statusSaved: 'Key Pro sudah tersimpan di aplikasi ini.',
+    statusLoadFail: 'Tidak bisa memuat data lokal.',
+    statusEnterKey: 'Isi dulu API key-nya.',
+    statusSavedOk: 'Key tersimpan. Sudah otomatis diisi ke web Arkael AI.',
+    statusSaveFail: 'Gagal menyimpan key.',
+    checking: 'Mengecek sisa token...',
+    noKeyOrServer: 'Belum ada API key tersimpan, atau server tidak bisa dihubungi.\nIsi key dulu, lalu tekan Cek Sisa Token lagi.',
+    exhausted: 'TOKEN KAMU SUDAH HABIS',
+    exhaustedLeft: ' tersisa',
+    buyPrompt: 'Beli paket token baru supaya bisa lanjut chat — bayar QRIS via bot Telegram, key dikirim lewat DM. Klik tombol "Beli Token" di bawah.',
+    exhausted402: 'TOKEN KAMU SUDAH HABIS.\nServer menjawab kuota habis. Beli paket token baru supaya bisa lanjut chat — klik tombol "Beli Token" di bawah.',
+    unknownKey: 'API key tidak dikenal server. Periksa lagi key-nya — key Pro diawali "arkael-".',
+    serverFail: 'Tidak bisa mengecek token sekarang. Periksa internet lalu coba lagi.',
+    lblLeft: 'Sisa token: ',
+    lblOf: ' dari ',
+    lblPackage: 'Paket: ',
+    lblExpires: 'Berlaku sampai: ',
+    expiresNever: 'tidak hangus',
+    routerLine: 'Model default: '
+  },
+  en: {
+    locale: 'en-US',
+    title: 'Tokens & Pricing — Arkael AI',
+    sub: 'AI Chat & AI API • Free 100k tokens • From Rp3,000',
+    hKey: 'Your Pro API Key',
+    lblKey: 'Paste your Pro key here (starts with "arkael-")',
+    save: 'Save Key',
+    check: 'Check Token Balance',
+    hPrices: 'Token Package Price List',
+    hRouter: 'Router Chain',
+    buy: 'Buy Tokens (Telegram Bot)',
+    web: 'Open Arkael AI Website',
+    note: 'The key is stored only on this PC (a local app file) and is filled into the API key field on the website automatically when the app opens. The key is sent nowhere except to the Arkael AI server when chatting or checking the token balance. If your tokens run out, buy a new package via the Telegram bot — a new Pro key is sent via DM, then paste it here.',
+    statusSaved: 'Your Pro key is saved in this app.',
+    statusLoadFail: 'Cannot load local data.',
+    statusEnterKey: 'Enter your API key first.',
+    statusSavedOk: 'Key saved. It has been filled into the Arkael AI website automatically.',
+    statusSaveFail: 'Failed to save the key.',
+    checking: 'Checking token balance...',
+    noKeyOrServer: 'No API key is saved, or the server cannot be reached.\nEnter your key first, then press Check Token Balance again.',
+    exhausted: 'YOUR TOKENS HAVE RUN OUT',
+    exhaustedLeft: ' left',
+    buyPrompt: 'Buy a new token package to keep chatting — pay with QRIS via the Telegram bot, the key is sent via DM. Click the "Buy Tokens" button below.',
+    exhausted402: 'YOUR TOKENS HAVE RUN OUT.\nThe server answered quota exhausted. Buy a new token package to keep chatting — click the "Buy Tokens" button below.',
+    unknownKey: 'The API key is not recognized by the server. Check your key again — Pro keys start with "arkael-".',
+    serverFail: 'Cannot check tokens right now. Check your internet connection and try again.',
+    lblLeft: 'Tokens left: ',
+    lblOf: ' of ',
+    lblPackage: 'Package: ',
+    lblExpires: 'Valid until: ',
+    expiresNever: 'never expires',
+    routerLine: 'Default model: '
+  }
+};
+
+var lang = 'id';
+var lastInfo = null;
+
+function t(k){ return (T[lang] && T[lang][k] != null) ? T[lang][k] : T.id[k]; }
+
+function fmt(n){ return (typeof n === 'number') ? n.toLocaleString(t('locale')) : String(n == null ? '-' : n); }
+
+function applyLang(l){
+  if (l !== 'en' && l !== 'id') l = 'id';
+  lang = l;
+  document.documentElement.lang = l;
+  document.title = t('title');
+  $('title').textContent = t('title');
+  $('sub').textContent = t('sub');
+  $('h-key').textContent = t('hKey');
+  $('lbl-key').textContent = t('lblKey');
+  $('save').textContent = t('save');
+  $('check').textContent = t('check');
+  $('h-prices').textContent = t('hPrices');
+  $('h-router').textContent = t('hRouter');
+  $('buy').textContent = t('buy');
+  $('web').textContent = t('web');
+  $('note').textContent = t('note');
+  $('lang-id').className = (l === 'id') ? 'active' : '';
+  $('lang-en').className = (l === 'en') ? 'active' : '';
+  renderPrices();
+}
+
+function renderPrices(){
+  if (!lastInfo) return;
+  $('prices').innerHTML = lastInfo.packages.map(function(p){
+    return '<tr><td>' + p[0] + ' <span style="color:#8d83a8">(' + p[3] + ')</span></td><td>' + p[2] + '</td></tr>';
+  }).join('');
+  $('router').textContent = t('routerLine') + lastInfo.model + ' — ' + (lang === 'en' ? 'Chain: ' : 'Jalur: ') + lastInfo.router;
+}
 
 async function load(){
   try {
     var k = await window.electronAPI.getKey();
-    if (k) { $('key').value = k; $('status').textContent = 'Key Pro sudah tersimpan di aplikasi ini.'; }
-    var info = await window.electronAPI.getPrices();
-    $('prices').innerHTML = info.packages.map(function(p){
-      return '<tr><td>' + p[0] + ' <span style="color:#8d83a8">(' + p[3] + ')</span></td><td>' + p[2] + '</td></tr>';
-    }).join('');
-    $('router').textContent = 'Model default: ' + info.model + ' — Jalur: ' + info.router;
-  } catch(e) { $('status').textContent = 'Tidak bisa memuat data lokal.'; }
+    if (k) { $('key').value = k; $('status').textContent = t('statusSaved'); }
+    lastInfo = await window.electronAPI.getPrices();
+    renderPrices();
+  } catch(e) { $('status').textContent = t('statusLoadFail'); }
 }
+
+$('lang-id').addEventListener('click', async function(){
+  applyLang('id');
+  try { await window.electronAPI.setLang('id'); } catch(e) {}
+});
+$('lang-en').addEventListener('click', async function(){
+  applyLang('en');
+  try { await window.electronAPI.setLang('en'); } catch(e) {}
+});
 
 $('save').addEventListener('click', async function(){
   var k = $('key').value.trim();
-  if (!k) { $('status').textContent = 'Isi dulu API key-nya.'; return; }
+  if (!k) { $('status').textContent = t('statusEnterKey'); return; }
   var ok = await window.electronAPI.saveKey(k);
-  $('status').textContent = ok ? 'Key tersimpan. Sudah otomatis diisi ke web Arkael AI.'
-    : 'Gagal menyimpan key.';
+  $('status').textContent = ok ? t('statusSavedOk') : t('statusSaveFail');
 });
 
 $('check').addEventListener('click', async function(){
   var r = $('result');
-  r.style.display = 'block'; r.className = ''; r.textContent = 'Mengecek sisa token...';
+  r.style.display = 'block'; r.className = ''; r.textContent = t('checking');
   var res = await window.electronAPI.checkBalance();
   if (res.error === 'no-key' || res.status === 0 && !res.data) {
     r.className = 'empty';
-    r.textContent = 'Belum ada API key tersimpan, atau server tidak bisa dihubungi.\nIsi key dulu, lalu tekan Cek Sisa Token lagi.';
+    r.textContent = t('noKeyOrServer');
     return;
   }
   if (res.status === 200 && res.data) {
@@ -100,33 +221,40 @@ $('check').addEventListener('click', async function(){
     var total = (d.tokensTotal != null ? d.tokensTotal : d.total);
     if (typeof left === 'number' && left <= 0) {
       r.className = 'empty';
-      r.textContent = 'TOKEN KAMU SUDAH HABIS (' + fmt(left) + ' tersisa).\nPaket: ' + (d.package || d.paket || '-') +
-        '\n\nBeli paket token baru supaya bisa lanjut chat — bayar QRIS via bot Telegram, key dikirim lewat DM. Klik tombol "Beli Token" di bawah.';
+      r.textContent = t('exhausted') + ' (' + fmt(left) + t('exhaustedLeft') + ').\n' +
+        t('lblPackage') + (d.package || d.paket || '-') +
+        '\n\n' + t('buyPrompt');
     } else {
-      r.textContent = 'Sisa token: ' + fmt(left) + ' dari ' + fmt(total) +
-        '\nPaket: ' + (d.package || d.paket || '-') +
-        '\nBerlaku sampai: ' + (d.exp || d.expiry || 'tidak hangus');
+      r.textContent = t('lblLeft') + fmt(left) + t('lblOf') + fmt(total) +
+        '\n' + t('lblPackage') + (d.package || d.paket || '-') +
+        '\n' + t('lblExpires') + (d.exp || d.expiry || t('expiresNever'));
     }
     return;
   }
   if (res.status === 402) {
     r.className = 'empty';
-    r.textContent = 'TOKEN KAMU SUDAH HABIS.\nServer menjawab kuota habis. Beli paket token baru supaya bisa lanjut chat — klik tombol "Beli Token" di bawah.';
+    r.textContent = t('exhausted402');
     return;
   }
   if (res.status === 401 || res.status === 403) {
     r.className = 'empty';
-    r.textContent = 'API key tidak dikenal server. Periksa lagi key-nya — key Pro diawali "arkael-".';
+    r.textContent = t('unknownKey');
     return;
   }
   r.className = 'empty';
-  r.textContent = 'Tidak bisa mengecek token sekarang. Periksa internet lalu coba lagi.';
+  r.textContent = t('serverFail');
 });
 
 $('buy').addEventListener('click', function(){ window.electronAPI.openLink('https://t.me/arkaelcliper_bot'); });
 $('web').addEventListener('click', function(){ window.electronAPI.openLink('https://arkaelai.us.ci/'); });
 
-load();
+(async function init(){
+  try {
+    var l = await window.electronAPI.getLang();
+    if (l === 'en' || l === 'id') applyLang(l);
+  } catch(e) {}
+  load();
+})();
 </script>
 </body>
 </html>
